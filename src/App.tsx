@@ -10,6 +10,7 @@ import Alerts from './pages/Alerts';
 import Security from './pages/Security';
 import Billing from './pages/Billing';
 import Settings from './pages/Settings';
+import VerifyEmail from './pages/VerifyEmail';
 
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -21,6 +22,7 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Auth type="login" />} />
           <Route path="/signup" element={<Auth type="signup" />} />
+          <Route path="/verify" element={<VerifyEmail />} />
           
           <Route path="/dashboard" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
             <Route index element={<Dashboard />} />

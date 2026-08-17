@@ -31,7 +31,7 @@ export default function Billing() {
           <p className="text-3xl font-bold mb-6">₹299<span className="text-sm font-normal text-secondary">/month</span></p>
           <ul className="space-y-3 mb-8 flex-1">
             <li className="flex items-center gap-3 text-sm text-secondary"><Check size={16} className="text-green-500" /> 5 monitored emails</li>
-            <li className="flex items-center gap-3 text-sm text-secondary"><Check size={16} className="text-green-500" /> Automated daily scans</li>
+            <li className="flex items-center gap-3 text-sm text-secondary"><Check size={16} className="text-green-500" /> Manual scanning</li>
             <li className="flex items-center gap-3 text-sm text-secondary"><Check size={16} className="text-green-500" /> Email & SMS alerts</li>
           </ul>
           <button className="btn btn-primary w-full opacity-50 cursor-not-allowed" style={{ backgroundColor: 'var(--text-muted)' }}>Coming Soon</button>

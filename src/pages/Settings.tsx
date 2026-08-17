@@ -1,6 +1,21 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
 
 export default function Settings() {
+  const [email, setEmail] = useState('');
+  const [created, setCreated] = useState('');
+
+  useEffect(() => {
+    async function loadUser() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setEmail(user.email || '');
+        setCreated(new Date(user.created_at).toLocaleDateString());
+      }
+    }
+    loadUser();
+  }, []);
+
   return (
     <div className="max-w-3xl mx-auto">
       <div className="mb-8">
@@ -12,24 +27,16 @@ export default function Settings() {
         <h3 className="text-lg font-semibold mb-4 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>Profile Information</h3>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1 text-secondary">Full Name</label>
-            <input type="text" className="input" defaultValue="John Doe" />
+            <label className="block text-sm font-medium mb-1 text-secondary">Account Email</label>
+            <input type="email" className="input bg-opacity-30 cursor-not-allowed" value={email} disabled />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1 text-secondary">Account Email</label>
-            <input type="email" className="input bg-opacity-30 cursor-not-allowed" defaultValue="john@example.com" disabled />
+            <label className="block text-sm font-medium mb-1 text-secondary">Account Created</label>
+            <input type="text" className="input bg-opacity-30 cursor-not-allowed" value={created} disabled />
           </div>
-          <button className="btn btn-primary mt-2 text-sm">Save Changes</button>
         </div>
-      </div>
-
-      <div className="glass-card p-6 border-red-500/30">
-        <h3 className="text-lg font-semibold mb-4 text-red-500">Danger Zone</h3>
-        <p className="text-sm text-secondary mb-4">Once you delete your account, there is no going back. Please be certain.</p>
-        <button className="btn text-sm px-4 py-2 border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors">
-          Delete Account
-        </button>
       </div>
     </div>
   );
 }
+
