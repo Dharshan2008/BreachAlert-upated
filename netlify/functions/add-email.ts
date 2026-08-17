@@ -1,5 +1,6 @@
 import type { Handler } from '@netlify/functions';
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'crypto';
 
 export const handler: Handler = async (event, context) => {
   const headers = {
@@ -17,10 +18,15 @@ export const handler: Handler = async (event, context) => {
   }
 
   try {
-    const { email, userId } = JSON.parse(event.body || '{}');
+    const authHeader = event.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized' }) };
+    }
+    const token = authHeader.split(' ')[1];
 
-    if (!email || !userId) {
-      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Email and userId required' }) };
+    const { email } = JSON.parse(event.body || '{}');
+    if (!email) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Email required' }) };
     }
 
     const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
@@ -32,14 +38,44 @@ export const handler: Handler = async (event, context) => {
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
-    const normalizedEmail = email.trim().toLowerCase();
     
-    // Generate secure token (simple fallback for demo if crypto not perfectly available)
-    const verificationToken = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    // Verify user JWT token to get their real userId securely
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !user) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: 'Invalid or expired token' }) };
+    }
+    const userId = user.id;
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // 1. Enforce Server-Side Plan Limits
+    // Default to Free plan limit of 1
+    let emailLimit = 1;
+    
+    // Check if user has a subscription
+    const { data: subData } = await supabase.from('subscriptions').select('plan, status').eq('user_id', userId).single();
+    if (subData && subData.status === 'Active' && subData.plan === 'Family') {
+      emailLimit = 5;
+    }
+    
+    // Get current count
+    const { count, error: countError } = await supabase
+      .from('monitored_emails')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId);
+      
+    if (countError) throw countError;
+    
+    if (count !== null && count >= emailLimit) {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: `Plan limit reached. Your current plan allows ${emailLimit} email(s).` }) };
+    }
+    
+    // 2. Generate secure token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24);
 
-    // Insert to DB
+    // 3. Insert to DB
     const { data, error } = await supabase.from('monitored_emails').insert([{
       user_id: userId,
       email: email.trim(),
@@ -56,7 +92,7 @@ export const handler: Handler = async (event, context) => {
       throw error;
     }
 
-    // Send Email via Resend
+    // 4. Send Email via Resend
     let emailStatus = 'pending';
     if (RESEND_KEY) {
       try {

@@ -40,10 +40,25 @@ CREATE TABLE IF NOT EXISTS alerts (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Subscriptions Table
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  plan VARCHAR(50) DEFAULT 'Free',
+  status VARCHAR(50) DEFAULT 'Active',
+  stripe_customer_id VARCHAR(255),
+  stripe_subscription_id VARCHAR(255),
+  current_period_start TIMESTAMP WITH TIME ZONE,
+  current_period_end TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(user_id)
+);
+
 -- Set up Row Level Security (RLS)
 ALTER TABLE monitored_emails ENABLE ROW LEVEL SECURITY;
 ALTER TABLE breach_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 
 -- Idempotent Policy Creation using DO blocks
 DO $$ 
@@ -80,5 +95,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Users can only see their own alerts') THEN
         CREATE POLICY "Users can only see their own alerts" 
         ON alerts FOR SELECT USING (auth.uid() = user_id);
+    END IF;
+
+    -- subscriptions policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Users can see their own subscription') THEN
+        CREATE POLICY "Users can see their own subscription" 
+        ON subscriptions FOR SELECT USING (auth.uid() = user_id);
     END IF;
 END $$;

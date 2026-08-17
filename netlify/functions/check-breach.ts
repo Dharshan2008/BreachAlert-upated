@@ -30,6 +30,36 @@ export const handler: Handler = async (event, context) => {
     const RESEND_KEY = process.env.RESEND_API_KEY;
     const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
+    if (!supabase) {
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Supabase not configured' }) };
+    }
+
+    // Strict Server-Side Ownership & Verification Check
+    const authHeader = event.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized scan request' }) };
+    }
+    const token = authHeader.split(' ')[1];
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !user) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: 'Invalid authentication token' }) };
+    }
+
+    const { data: emailRecord, error: emailError } = await supabase
+      .from('monitored_emails')
+      .select('id, verified')
+      .eq('user_id', user.id)
+      .eq('normalized_email', normalizedEmail)
+      .single();
+
+    if (emailError || !emailRecord) {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: 'You do not have permission to scan this email' }) };
+    }
+
+    if (!emailRecord.verified) {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: 'Email ownership must be verified before scanning' }) };
+    }
+
     let resultBody: any = null;
 
     // 1. Check Redis Cache
